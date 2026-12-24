@@ -39,6 +39,16 @@
             pointer-events: none;
             z-index: 50;
         }
+        /* Interactive floating balloons background canvas */
+        #balloons-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
         /* Custom subtle gradient text */
         .text-gradient {
             background: linear-gradient(135deg, #d97706 0%, #e11d48 50%, #7c3aed 100%);
@@ -48,6 +58,9 @@
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen relative selection:bg-amber-200 selection:text-amber-900">
+
+    <!-- Interactive Floating Balloons Background Canvas -->
+    <canvas id="balloons-canvas"></canvas>
 
     <!-- Confetti Canvas -->
     <canvas id="confetti-canvas"></canvas>
@@ -60,7 +73,7 @@
     </div>
 
     <!-- Main Container -->
-    <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 md:py-16">
+    <main class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12 md:py-16">
         
         <!-- Top Badge -->
         <div class="flex justify-center mb-6">
@@ -187,8 +200,14 @@
         </section>
 
         <!-- Footer -->
-        <footer class="mt-10 text-center text-slate-500 text-xs sm:text-sm pb-4">
+        <footer class="mt-10 text-center text-slate-500 text-xs sm:text-sm pb-4 space-y-1.5">
             <p>Crafted with warmth and respect for <span class="font-semibold text-slate-700">Srikant Rangdal</span> by <span class="font-semibold text-slate-700">Pavan Koda</span></p>
+            <p>
+                Made by
+                <a href="https://weddinginvitation.store/" target="_blank" rel="noopener noreferrer" class="font-semibold text-rose-600 hover:text-rose-700 underline underline-offset-2 transition-colors">
+                    WeddingInvitation.store
+                </a>
+            </p>
         </footer>
     </main>
 
@@ -330,6 +349,155 @@
         window.addEventListener('load', () => {
             setTimeout(() => launchConfetti(80), 400);
         });
+
+        // --- Interactive Full-Page Floating Balloons Engine ---
+        const balloonsCanvas = document.getElementById('balloons-canvas');
+        const bCtx = balloonsCanvas.getContext('2d');
+        const balloonColors = [
+            'rgba(244, 63, 94, 0.55)',   // rose
+            'rgba(245, 158, 11, 0.55)',  // amber
+            'rgba(99, 102, 241, 0.55)',  // indigo
+            'rgba(236, 72, 153, 0.55)',  // pink
+            'rgba(16, 185, 129, 0.55)',  // emerald
+            'rgba(139, 92, 246, 0.55)',  // violet
+            'rgba(14, 165, 233, 0.55)'   // sky
+        ];
+
+        let balloons = [];
+        const pointer = { x: -1000, y: -1000, radius: 130 };
+
+        function resizeBalloonsCanvas() {
+            balloonsCanvas.width = window.innerWidth;
+            balloonsCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeBalloonsCanvas);
+        resizeBalloonsCanvas();
+
+        // Track mouse hover across the entire page
+        window.addEventListener('mousemove', (e) => {
+            pointer.x = e.clientX;
+            pointer.y = e.clientY;
+        });
+        window.addEventListener('mouseleave', () => {
+            pointer.x = -1000;
+            pointer.y = -1000;
+        });
+
+        // Track touch movement for mobile responsiveness
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches && e.touches.length > 0) {
+                pointer.x = e.touches[0].clientX;
+                pointer.y = e.touches[0].clientY;
+            }
+        }, { passive: true });
+        window.addEventListener('touchend', () => {
+            pointer.x = -1000;
+            pointer.y = -1000;
+        });
+
+        function createBalloon(randomY = true) {
+            const radius = Math.random() * 14 + 12; // Small, playful balloons (12px - 26px)
+            return {
+                x: Math.random() * balloonsCanvas.width,
+                y: randomY ? Math.random() * balloonsCanvas.height : balloonsCanvas.height + radius + 30,
+                radius: radius,
+                baseVy: -(Math.random() * 0.65 + 0.35), // Gentle upward drift
+                vx: (Math.random() - 0.5) * 0.4,
+                vy: -(Math.random() * 0.65 + 0.35),
+                wobble: Math.random() * Math.PI * 2,
+                wobbleSpeed: Math.random() * 0.025 + 0.01,
+                color: balloonColors[Math.floor(Math.random() * balloonColors.length)]
+            };
+        }
+
+        // Populate plenty of balloons across the whole screen
+        const balloonCount = window.innerWidth < 640 ? 28 : 48;
+        for (let i = 0; i < balloonCount; i++) {
+            balloons.push(createBalloon(true));
+        }
+
+        function drawBalloon(b) {
+            bCtx.save();
+            bCtx.translate(b.x, b.y);
+
+            // Little string
+            bCtx.beginPath();
+            bCtx.moveTo(0, b.radius * 1.18);
+            bCtx.quadraticCurveTo(
+                Math.sin(b.wobble) * 5,
+                b.radius * 1.65,
+                0,
+                b.radius * 2.1
+            );
+            bCtx.strokeStyle = 'rgba(100, 116, 139, 0.3)';
+            bCtx.lineWidth = 1;
+            bCtx.stroke();
+
+            // Balloon body (slightly oval)
+            bCtx.beginPath();
+            bCtx.ellipse(0, 0, b.radius, b.radius * 1.18, 0, 0, Math.PI * 2);
+            bCtx.fillStyle = b.color;
+            bCtx.fill();
+
+            // Subtle glossy highlight
+            bCtx.beginPath();
+            bCtx.ellipse(-b.radius * 0.32, -b.radius * 0.35, b.radius * 0.22, b.radius * 0.38, -0.4, 0, Math.PI * 2);
+            bCtx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+            bCtx.fill();
+
+            // Knot at bottom
+            bCtx.beginPath();
+            bCtx.moveTo(-2.5, b.radius * 1.18);
+            bCtx.lineTo(2.5, b.radius * 1.18);
+            bCtx.lineTo(0, b.radius * 1.32);
+            bCtx.closePath();
+            bCtx.fillStyle = b.color;
+            bCtx.fill();
+
+            bCtx.restore();
+        }
+
+        function animateBalloons() {
+            bCtx.clearRect(0, 0, balloonsCanvas.width, balloonsCanvas.height);
+
+            balloons.forEach((b) => {
+                // Gentle side-to-side wobble
+                b.wobble += b.wobbleSpeed;
+                b.x += b.vx + Math.sin(b.wobble) * 0.35;
+                b.y += b.vy;
+
+                // Repel away from cursor / touch when hovered near
+                const dx = b.x - pointer.x;
+                const dy = b.y - pointer.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < pointer.radius && dist > 0) {
+                    const force = (pointer.radius - dist) / pointer.radius;
+                    b.vx += (dx / dist) * force * 0.9;
+                    b.vy += (dy / dist) * force * 0.9;
+                }
+
+                // Smoothly ease velocities back to gentle upward float
+                b.vx *= 0.96;
+                b.vy += (b.baseVy - b.vy) * 0.03;
+
+                // Wrap around horizontally and reset from bottom when exiting top
+                if (b.y < -b.radius * 2.6) {
+                    b.y = balloonsCanvas.height + b.radius + 20;
+                    b.x = Math.random() * balloonsCanvas.width;
+                    b.vx = (Math.random() - 0.5) * 0.4;
+                    b.vy = b.baseVy;
+                }
+                if (b.x < -b.radius * 2) b.x = balloonsCanvas.width + b.radius * 2;
+                if (b.x > balloonsCanvas.width + b.radius * 2) b.x = -b.radius * 2;
+
+                drawBalloon(b);
+            });
+
+            requestAnimationFrame(animateBalloons);
+        }
+
+        animateBalloons();
     </script>
 </body>
 </html>
